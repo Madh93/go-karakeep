@@ -263,6 +263,11 @@ type ClientInterface interface {
 	// AddBookmarkToList request
 	AddBookmarkToList(ctx context.Context, listId ListId, bookmarkId BookmarkId, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// SubmitProblemReportWithBody request with any body
+	SubmitProblemReportWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	SubmitProblemReport(ctx context.Context, body SubmitProblemReportJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListTags request
 	ListTags(ctx context.Context, params *ListTagsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
@@ -1038,6 +1043,30 @@ func (c *Client) RemoveBookmarkFromList(ctx context.Context, listId ListId, book
 
 func (c *Client) AddBookmarkToList(ctx context.Context, listId ListId, bookmarkId BookmarkId, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewAddBookmarkToListRequest(c.Server, listId, bookmarkId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) SubmitProblemReportWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSubmitProblemReportRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) SubmitProblemReport(ctx context.Context, body SubmitProblemReportJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSubmitProblemReportRequest(c.Server, body)
 	if err != nil {
 		return nil, err
 	}
@@ -3294,6 +3323,46 @@ func NewAddBookmarkToListRequest(server string, listId ListId, bookmarkId Bookma
 	return req, nil
 }
 
+// NewSubmitProblemReportRequest calls the generic SubmitProblemReport builder with application/json body
+func NewSubmitProblemReportRequest(server string, body SubmitProblemReportJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSubmitProblemReportRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewSubmitProblemReportRequestWithBody generates requests for SubmitProblemReport with any type of body
+func NewSubmitProblemReportRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/problem-reports")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("POST", queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewListTagsRequest generates requests for ListTags
 func NewListTagsRequest(server string, params *ListTagsParams) (*http.Request, error) {
 	var err error
@@ -3935,6 +4004,11 @@ type ClientWithResponsesInterface interface {
 
 	// AddBookmarkToListWithResponse request
 	AddBookmarkToListWithResponse(ctx context.Context, listId ListId, bookmarkId BookmarkId, reqEditors ...RequestEditorFn) (*AddBookmarkToListResponse, error)
+
+	// SubmitProblemReportWithBodyWithResponse request with any body
+	SubmitProblemReportWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SubmitProblemReportResponse, error)
+
+	SubmitProblemReportWithResponse(ctx context.Context, body SubmitProblemReportJSONRequestBody, reqEditors ...RequestEditorFn) (*SubmitProblemReportResponse, error)
 
 	// ListTagsWithResponse request
 	ListTagsWithResponse(ctx context.Context, params *ListTagsParams, reqEditors ...RequestEditorFn) (*ListTagsResponse, error)
@@ -5136,6 +5210,32 @@ func (r AddBookmarkToListResponse) StatusCode() int {
 	return 0
 }
 
+type SubmitProblemReportResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON201      *struct {
+		// ReportId A reference ID for the report, also logged server-side.
+		ReportId string `json:"reportId"`
+	}
+	JSON412 *Error
+}
+
+// Status returns HTTPResponse.Status
+func (r SubmitProblemReportResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SubmitProblemReportResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
 type ListTagsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -5924,6 +6024,23 @@ func (c *ClientWithResponses) AddBookmarkToListWithResponse(ctx context.Context,
 		return nil, err
 	}
 	return ParseAddBookmarkToListResponse(rsp)
+}
+
+// SubmitProblemReportWithBodyWithResponse request with arbitrary body returning *SubmitProblemReportResponse
+func (c *ClientWithResponses) SubmitProblemReportWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SubmitProblemReportResponse, error) {
+	rsp, err := c.SubmitProblemReportWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSubmitProblemReportResponse(rsp)
+}
+
+func (c *ClientWithResponses) SubmitProblemReportWithResponse(ctx context.Context, body SubmitProblemReportJSONRequestBody, reqEditors ...RequestEditorFn) (*SubmitProblemReportResponse, error) {
+	rsp, err := c.SubmitProblemReport(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSubmitProblemReportResponse(rsp)
 }
 
 // ListTagsWithResponse request returning *ListTagsResponse
@@ -7556,6 +7673,42 @@ func ParseAddBookmarkToListResponse(rsp *http.Response) (*AddBookmarkToListRespo
 			return nil, err
 		}
 		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSubmitProblemReportResponse parses an HTTP response from a SubmitProblemReportWithResponse call
+func ParseSubmitProblemReportResponse(rsp *http.Response) (*SubmitProblemReportResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SubmitProblemReportResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest struct {
+			// ReportId A reference ID for the report, also logged server-side.
+			ReportId string `json:"reportId"`
+		}
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 412:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON412 = &dest
 
 	}
 
