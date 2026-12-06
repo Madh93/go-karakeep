@@ -325,6 +325,15 @@ const (
 	GetListBookmarksParamsSortOrderDesc GetListBookmarksParamsSortOrder = "desc"
 )
 
+// Defines values for SubmitProblemReportJSONBodyCategory.
+const (
+	Account     SubmitProblemReportJSONBodyCategory = "account"
+	Bug         SubmitProblemReportJSONBodyCategory = "bug"
+	Content     SubmitProblemReportJSONBodyCategory = "content"
+	Other       SubmitProblemReportJSONBodyCategory = "other"
+	Performance SubmitProblemReportJSONBodyCategory = "performance"
+)
+
 // Defines values for ListTagsParamsSort.
 const (
 	Name      ListTagsParamsSort = "name"
@@ -1010,6 +1019,32 @@ type GetListBookmarksParams struct {
 // GetListBookmarksParamsSortOrder defines parameters for GetListBookmarks.
 type GetListBookmarksParamsSortOrder string
 
+// SubmitProblemReportJSONBody defines parameters for SubmitProblemReport.
+type SubmitProblemReportJSONBody struct {
+	Category    SubmitProblemReportJSONBodyCategory `json:"category"`
+	Description string                              `json:"description"`
+	Diagnostics *struct {
+		ClientTimestamp  *string  `json:"clientTimestamp,omitempty"`
+		DevicePixelRatio *float32 `json:"devicePixelRatio,omitempty"`
+		Language         *string  `json:"language,omitempty"`
+		Online           *bool    `json:"online,omitempty"`
+		PageUrl          *string  `json:"pageUrl,omitempty"`
+		RecentErrors     *[]struct {
+			Message   string  `json:"message"`
+			Source    *string `json:"source,omitempty"`
+			Timestamp string  `json:"timestamp"`
+		} `json:"recentErrors,omitempty"`
+		Screen    *string `json:"screen,omitempty"`
+		Theme     *string `json:"theme,omitempty"`
+		Timezone  *string `json:"timezone,omitempty"`
+		UserAgent *string `json:"userAgent,omitempty"`
+		Viewport  *string `json:"viewport,omitempty"`
+	} `json:"diagnostics,omitempty"`
+}
+
+// SubmitProblemReportJSONBodyCategory defines parameters for SubmitProblemReport.
+type SubmitProblemReportJSONBodyCategory string
+
 // ListTagsParams defines parameters for ListTags.
 type ListTagsParams struct {
 	NameContains *string                   `form:"nameContains,omitempty" json:"nameContains,omitempty"`
@@ -1103,6 +1138,9 @@ type CreateListJSONRequestBody CreateListJSONBody
 
 // UpdateListJSONRequestBody defines body for UpdateList for application/json ContentType.
 type UpdateListJSONRequestBody UpdateListJSONBody
+
+// SubmitProblemReportJSONRequestBody defines body for SubmitProblemReport for application/json ContentType.
+type SubmitProblemReportJSONRequestBody SubmitProblemReportJSONBody
 
 // CreateTagJSONRequestBody defines body for CreateTag for application/json ContentType.
 type CreateTagJSONRequestBody CreateTagJSONBody
